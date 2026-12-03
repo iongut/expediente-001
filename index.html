@@ -6,6 +6,121 @@
 <title>Expediente 001 · La última visita</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="game" width="320" height="192"></canvas>
+    <div id="prompt" hidden></div>
+    <div id="toasts"></div>
+
+    <!-- Diálogo -->
+    <div id="dialog" hidden>
+      <div id="dlg-who"></div>
+      <div id="dlg-text"></div>
+      <div id="dlg-choices"></div>
+      <div id="dlg-next">▼</div>
+    </div>
+
+    <!-- Primer plano -->
+    <div id="closeup" class="modal" hidden>
+      <div class="panel cu-panel">
+        <div class="panel-head"><span id="cu-title"></span><button class="x" data-close="closeup">✕</button></div>
+        <canvas id="cu-canvas" width="240" height="135"></canvas>
+        <div id="cu-label">&nbsp;</div>
+      </div>
+    </div>
+
+    <!-- Sombreado con lápiz -->
+    <div id="rub" class="modal" hidden>
+      <div class="panel rub-panel">
+        <div class="panel-head"><span>Bloc de notas · sombrea la hoja con el lápiz</span><button class="x" data-close="rub">✕</button></div>
+        <canvas id="rub-canvas" width="520" height="300"></canvas>
+        <div id="rub-hint">Arrastra el ratón (o el dedo) sobre la hoja para sombrearla.</div>
+      </div>
+    </div>
+
+    <!-- Expediente / tablero -->
+    <div id="notebook" class="modal" hidden>
+      <div class="panel nb-panel">
+        <div class="panel-head"><span>EXPEDIENTE 001 · Tablero de deducciones</span><button class="x" data-close="notebook">✕</button></div>
+        <div class="nb-bar">
+          <span id="nb-help">Selecciona dos tarjetas que estén relacionadas y pulsa CONECTAR.</span>
+          <button id="nb-connect" disabled>CONECTAR</button>
+          <span id="nb-count"></span>
+        </div>
+        <div id="nb-flash" hidden></div>
+        <div class="nb-cols">
+          <div class="nb-col"><h3>Pistas</h3><div id="nb-pista"></div></div>
+          <div class="nb-col"><h3>Declaraciones</h3><div id="nb-testimonio"></div></div>
+          <div class="nb-col"><h3>Deducciones</h3><div id="nb-deduccion"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Acusación -->
+    <div id="accuse" class="modal" hidden>
+      <div class="panel ac-panel">
+        <div class="panel-head"><span>Presenta tu teoría a Ruiz</span><span id="ac-step"></span></div>
+        <div id="ac-q"></div>
+        <div id="ac-opts"></div>
+        <div id="ac-fb"></div>
+        <div class="ac-foot"><button id="ac-nb">Consultar expediente</button><button id="ac-next" hidden>Siguiente ▶</button></div>
+      </div>
+    </div>
+
+    <!-- Pantallas -->
+    <div id="title-screen" class="screen">
+      <div class="rain"></div>
+      <div class="title-box">
+        <div class="t-small">AVENTURA DE INVESTIGACIÓN · DEMO · CAPÍTULO 01</div>
+        <h1>EXPEDIENTE 001</h1>
+        <h2>LA ÚLTIMA VISITA</h2>
+        <button id="btn-start">▶ Comenzar investigación</button>
+        <div class="controls">
+          <div><b>WASD / Flechas</b> o <b>clic</b> · moverse</div>
+          <div><b>E / Espacio</b> o <b>clic</b> · examinar · avanzar diálogo</div>
+          <div><b>1-5</b> o clic · seleccionar objeto (luego clic sobre algo para usarlo)</div>
+          <div><b>N</b> · expediente y deducciones &nbsp; <b>H</b> · pista &nbsp; <b>M</b> · sonido</div>
+        </div>
+        <div class="t-small dim">Duración aproximada: 15 minutos · Recomendado con auriculares</div>
+      </div>
+    </div>
+    <div id="blackout" hidden></div>
+    <div id="end-screen" class="screen" hidden>
+      <div class="end-box">
+        <div class="t-small">CAPÍTULO 01 · CASO CERRADO</div>
+        <h1>LA ÚLTIMA VISITA</h1>
+        <div id="end-story"></div>
+        <div id="end-stats"></div>
+        <button id="btn-again">↻ Jugar de nuevo</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="hud">
+    <div id="inv"></div>
+    <div id="inv-info">Inventario vacío.</div>
+    <div class="hud-btns">
+      <button id="btn-nb">Expediente <kbd>N</kbd><span id="nb-badge" hidden>0</span></button>
+      <button id="btn-hint">Pista <kbd>H</kbd></button>
+      <button id="btn-snd">Sonido <kbd>M</kbd></button>
+    </div>
+  </div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expediente 001 · La última visita</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 <style>
 :root {
   --s: 3;
