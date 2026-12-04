@@ -1,7 +1,7 @@
 # Expediente 001 · La última visita
 
 Demo jugable (capítulo 01, ~15 min) de una aventura gráfica de investigación policial:
-pixel art, vista cenital y puzles mixtos (objetos + deducción).
+pixel art en vista isométrica (figuras altas y paleta apagada) y puzles mixtos (objetos + deducción).
 
 ## Cómo jugar
 - **Doble clic en `Expediente001.html`**: todo el juego en un único archivo, sin instalar nada.
@@ -15,7 +15,7 @@ N tablero de corcho (arrastra un hilo de chincheta a tarjeta para deducir) · H 
 | Archivo | Contenido |
 |---|---|
 | `js/data.js` | Narrativa: pistas, deducciones (recetas), objetos, diálogos, cinta, preguntas finales y epílogo |
-| `js/game.js` | Motor: render pixel art, movimiento y colisiones, inventario, primeros planos, sombreado del bloc, tablero de corcho con hilos, acusación, música noir procedural (WebAudio) |
+| `js/game.js` | Motor: render isométrico en pixel art (400×240, rasterizado a mano y ordenado por profundidad), movimiento y colisiones, inventario, primeros planos, sombreado del bloc, tablero de corcho con hilos, acusación, música noir procedural (WebAudio) |
 | `css/style.css` | Interfaz |
 | `build.sh` | Regenera `Expediente001.html` (ejecutar tras cada cambio) |
 
