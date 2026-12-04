@@ -9,13 +9,13 @@ pixel art, vista cenital y puzles mixtos (objetos + deducción).
 
 Controles: WASD/flechas o clic para moverte · E/Espacio o clic para examinar ·
 1-5 para seleccionar objetos (luego clic sobre algo para usarlo, o sobre otro objeto para combinar) ·
-N expediente/tablero de deducciones · H pista · M sonido.
+N tablero de corcho (arrastra un hilo de chincheta a tarjeta para deducir) · H pista (pídela dos veces para más detalle) · M sonido y música.
 
 ## Estructura
 | Archivo | Contenido |
 |---|---|
 | `js/data.js` | Narrativa: pistas, deducciones (recetas), objetos, diálogos, cinta, preguntas finales y epílogo |
-| `js/game.js` | Motor: render pixel art, movimiento y colisiones, inventario, primeros planos, sombreado del bloc, tablero, acusación |
+| `js/game.js` | Motor: render pixel art, movimiento y colisiones, inventario, primeros planos, sombreado del bloc, tablero de corcho con hilos, acusación, música noir procedural (WebAudio) |
 | `css/style.css` | Interfaz |
 | `build.sh` | Regenera `Expediente001.html` (ejecutar tras cada cambio) |
 

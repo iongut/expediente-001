@@ -41,20 +41,23 @@
       </div>
     </div>
 
-    <!-- Expediente / tablero -->
+    <!-- Tablero de corcho -->
     <div id="notebook" class="modal" hidden>
       <div class="panel nb-panel">
-        <div class="panel-head"><span>EXPEDIENTE 001 · Tablero de deducciones</span><button class="x" data-close="notebook">✕</button></div>
-        <div class="nb-bar">
-          <span id="nb-help">Selecciona dos tarjetas que estén relacionadas y pulsa CONECTAR.</span>
-          <button id="nb-connect" disabled>CONECTAR</button>
-          <span id="nb-count"></span>
-        </div>
-        <div id="nb-flash" hidden></div>
-        <div class="nb-cols">
-          <div class="nb-col"><h3>Pistas</h3><div id="nb-pista"></div></div>
-          <div class="nb-col"><h3>Declaraciones</h3><div id="nb-testimonio"></div></div>
-          <div class="nb-col"><h3>Deducciones</h3><div id="nb-deduccion"></div></div>
+        <div class="panel-head"><span>EXPEDIENTE 001 · Tablero del caso</span><span id="nb-count"></span><button class="x" data-close="notebook">✕</button></div>
+        <div class="nb-body">
+          <div id="board">
+            <div id="nb-cards"></div>
+            <svg id="strings"></svg>
+            <div id="nb-pins"></div>
+            <div id="nb-flash" hidden></div>
+          </div>
+          <aside id="nb-side">
+            <div id="nb-detail"></div>
+            <h3>Hilos resueltos</h3>
+            <div id="nb-links"></div>
+            <div id="nb-help">Arrastra desde la <span class="pin-ico"></span> chincheta de una tarjeta hasta otra para tender un hilo (o haz clic en dos tarjetas). Arrastra la tarjeta para moverla.</div>
+          </aside>
         </div>
       </div>
     </div>
@@ -62,11 +65,11 @@
     <!-- Acusación -->
     <div id="accuse" class="modal" hidden>
       <div class="panel ac-panel">
-        <div class="panel-head"><span>Presenta tu teoría a Ruiz</span><span id="ac-step"></span></div>
+        <div class="panel-head"><span>Presenta tu teoría · no hay vuelta atrás</span><span id="ac-step"></span></div>
         <div id="ac-q"></div>
         <div id="ac-opts"></div>
         <div id="ac-fb"></div>
-        <div class="ac-foot"><button id="ac-nb">Consultar expediente</button><button id="ac-next" hidden>Siguiente ▶</button></div>
+        <div class="ac-foot"><button id="ac-nb">Consultar tablero</button><button id="ac-next" hidden>Siguiente ▶</button></div>
       </div>
     </div>
 
@@ -82,7 +85,7 @@
           <div><b>WASD / Flechas</b> o <b>clic</b> · moverse</div>
           <div><b>E / Espacio</b> o <b>clic</b> · examinar · avanzar diálogo</div>
           <div><b>1-5</b> o clic · seleccionar objeto (luego clic sobre algo para usarlo)</div>
-          <div><b>N</b> · expediente y deducciones &nbsp; <b>H</b> · pista &nbsp; <b>M</b> · sonido</div>
+          <div><b>N</b> · tablero del caso &nbsp; <b>H</b> · pista &nbsp; <b>M</b> · sonido</div>
         </div>
         <div class="t-small dim">Duración aproximada: 15 minutos · Recomendado con auriculares</div>
       </div>
@@ -103,7 +106,7 @@
     <div id="inv"></div>
     <div id="inv-info">Inventario vacío.</div>
     <div class="hud-btns">
-      <button id="btn-nb">Expediente <kbd>N</kbd><span id="nb-badge" hidden>0</span></button>
+      <button id="btn-nb">Tablero <kbd>N</kbd><span id="nb-badge" hidden>0</span></button>
       <button id="btn-hint">Pista <kbd>H</kbd></button>
       <button id="btn-snd">Sonido <kbd>M</kbd></button>
     </div>
