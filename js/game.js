@@ -13,6 +13,7 @@ ctx.imageSmoothingEnabled = false;
 const S = {
   clues: [], unseen: new Set(), items: [], selected: null, flags: {},
   examined: new Set(), mistakes: 0, wrongLinks: 0, hints: 0,
+  board: {}, links: [], dedFrom: {}, cuSeen: new Set(), lastHint: null,
   t0: 0, tEnd: 0, started: false, ended: false, focus: null
 };
 const has = id => S.clues.includes(id);
@@ -41,7 +42,7 @@ function audioInit() {
     AU.noise = buf;
     const rain = a.createBufferSource(); rain.buffer = buf; rain.loop = true;
     const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1500;
-    const g = a.createGain(); g.gain.value = 0.22;
+    const g = a.createGain(); g.gain.value = 0.11;
     rain.connect(f).connect(g).connect(AU.master); rain.start();
     const hiss = a.createBufferSource(); hiss.buffer = buf; hiss.loop = true;
     const f2 = a.createBiquadFilter(); f2.type = 'highpass'; f2.frequency.value = 2500;
@@ -80,8 +81,103 @@ function thunder() {
   g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(1.4, t0 + 0.15); g.gain.exponentialRampToValueAtTime(0.001, t0 + 3.2);
   s.connect(f).connect(g).connect(AU.master); s.start(t0); s.stop(t0 + 3.3);
 }
-function tapeHiss(on) { if (AU.tape) AU.tape.gain.setTargetAtTime(on ? 0.05 : 0, AU.ctx.currentTime, .2); }
+function tapeHiss(on) {
+  if (!AU.tape) return;
+  AU.tape.gain.setTargetAtTime(on ? 0.05 : 0, AU.ctx.currentTime, .2);
+  if (MUS.bus) MUS.bus.gain.setTargetAtTime(on ? 0.08 : MUS.vol, AU.ctx.currentTime, .4);
+}
 function toggleSound() { AU.on = !AU.on; if (AU.master) AU.master.gain.value = AU.on ? 0.8 : 0; $('btn-snd').style.opacity = AU.on ? 1 : .5; }
+
+/* ---- Música: jazz noir procedural (Re menor, swing lento) ---- */
+const MUS = { bus: null, vol: 0.5, bpm: 66, next: 0, step: 0, loop: 0, timer: 0 };
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+const PROG = [ // Dm9 · Bbmaj7(#11) · Em7b5 · A7(b9)
+  { v: [53, 57, 60, 64], b: [38, 41, 45, 35] },
+  { v: [50, 53, 57, 64], b: [34, 38, 41, 39] },
+  { v: [50, 55, 58, 62], b: [40, 43, 46, 44] },
+  { v: [49, 55, 58, 64], b: [45, 49, 43, 39] }
+];
+// [compás, corchea, nota, duración en corcheas]
+const MELODY = [
+  [0, 2, 69, 3], [0, 5, 72, 1], [0, 6, 74, 4], [1, 2, 72, 1], [1, 3, 69, 1], [1, 4, 65, 4],
+  [2, 0, 67, 2], [2, 2, 70, 2], [2, 4, 69, 1], [2, 5, 67, 1], [2, 6, 64, 2],
+  [3, 0, 61, 2], [3, 2, 64, 2], [3, 4, 67, 2], [3, 6, 70, 2],
+  [4, 0, 69, 6], [5, 2, 74, 1], [5, 3, 72, 1], [5, 4, 70, 1], [5, 5, 69, 1], [5, 6, 65, 2],
+  [6, 1, 67, 1], [6, 2, 70, 3], [6, 6, 74, 2], [7, 0, 73, 4], [7, 4, 69, 4]
+];
+function musicStart() {
+  const a = AU.ctx; if (!a || MUS.bus) return;
+  MUS.bus = a.createGain(); MUS.bus.gain.setValueAtTime(0, a.currentTime); MUS.bus.gain.linearRampToValueAtTime(MUS.vol, a.currentTime + 4);
+  const len = Math.floor(a.sampleRate * 2.6), ir = a.createBuffer(2, len, a.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+  const rv = a.createConvolver(); rv.buffer = ir;
+  const wet = a.createGain(); wet.gain.value = 0.3;
+  const tone = a.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 3200;
+  MUS.bus.connect(tone); tone.connect(AU.master); tone.connect(rv); rv.connect(wet).connect(AU.master);
+  MUS.next = a.currentTime + 0.2;
+  MUS.timer = setInterval(musicTick, 90);
+}
+function musicTick() {
+  const a = AU.ctx, beat = 60 / MUS.bpm;
+  while (MUS.next < a.currentTime + 0.3) {
+    const s = MUS.step, bar = Math.floor(s / 8) % 8, e8 = s % 8;
+    const t = MUS.next + (e8 % 2 ? beat / 6 : 0); // swing
+    musicStep(bar, e8, t, beat);
+    MUS.step++; MUS.next += beat / 2;
+    if (MUS.step % 64 === 0) MUS.loop++;
+  }
+}
+function musicStep(bar, e8, t, beat) {
+  const ch = PROG[bar % 4], q = e8 >> 1;
+  if (e8 % 2 === 0) mBass(ch.b[q], t, beat * .95);
+  if (e8 === 0) ch.v.forEach((m, i) => mKeys(m, t + i * .012, beat * 2.2, .045));
+  if (e8 === 3 && Math.random() < .55) ch.v.forEach(m => mKeys(m + (Math.random() < .3 ? 12 : 0), t, beat * .6, .028));
+  if (e8 === 7 && Math.random() < .25) mKeys(ch.v[3] + 12, t, beat * .5, .02);
+  // escobillas: barrido en cada negra, golpe suave en 2 y 4
+  if (e8 % 2 === 0) mBrush(t, beat * .8, .018, 2600);
+  if (q % 2 === 1 && e8 % 2 === 0) mBrush(t, .09, .05, 5000);
+  if (e8 % 2 === 1 && Math.random() < .5) mBrush(t, .05, .025, 6500);
+  // melodía: suena en ciclos alternos para dejar respirar
+  if (MUS.loop % 2 === 1) MELODY.forEach(n => { if (n[0] === bar && n[1] === e8) mLead(n[2], t, n[3] * beat / 2); });
+}
+function envGain(t, a, peak, dur, rel) {
+  const g = AU.ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur + rel);
+  return g;
+}
+function mKeys(m, t, dur, vol) { // piano eléctrico
+  const a = AU.ctx, f = mtof(m), g = envGain(t, .008, vol, dur, .3);
+  const o1 = a.createOscillator(), o2 = a.createOscillator(), g2 = a.createGain();
+  o1.type = 'sine'; o1.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f * 4.01; g2.gain.value = .12;
+  o1.connect(g); o2.connect(g2).connect(g); g.connect(MUS.bus);
+  [o1, o2].forEach(o => { o.start(t); o.stop(t + dur + .4); });
+}
+function mBass(m, t, dur) { // contrabajo pizzicato
+  const a = AU.ctx, o = a.createOscillator(), lp = a.createBiquadFilter(), g = envGain(t, .01, .13, dur * .7, .15);
+  o.type = 'triangle'; o.frequency.value = mtof(m);
+  lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, t); lp.frequency.exponentialRampToValueAtTime(250, t + dur);
+  o.connect(lp).connect(g).connect(MUS.bus); o.start(t); o.stop(t + dur + .3);
+}
+function mLead(m, t, dur) { // trompeta con sordina
+  const a = AU.ctx, f = mtof(m), o = a.createOscillator(), lp = a.createBiquadFilter(), bp = a.createBiquadFilter();
+  const g = a.createGain(), lfo = a.createOscillator(), lg = a.createGain();
+  o.type = 'sawtooth'; o.frequency.value = f;
+  lfo.frequency.value = 5; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * .007, t + Math.min(.5, dur));
+  lfo.connect(lg).connect(o.frequency);
+  lp.type = 'lowpass'; lp.frequency.value = 1500; lp.Q.value = 1.5;
+  bp.type = 'peaking'; bp.frequency.value = 1100; bp.gain.value = 6; bp.Q.value = 2;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(.04, t + .07);
+  g.gain.setTargetAtTime(.028, t + .1, .3); g.gain.setTargetAtTime(0.0001, t + dur, .12);
+  o.connect(lp).connect(bp).connect(g).connect(MUS.bus);
+  o.start(t); lfo.start(t); o.stop(t + dur + .8); lfo.stop(t + dur + .8);
+}
+function mBrush(t, dur, vol, freq) {
+  const a = AU.ctx, s = a.createBufferSource(), f = a.createBiquadFilter(), g = envGain(t, Math.min(.03, dur / 3), vol, dur, .05);
+  s.buffer = AU.noise; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = .8;
+  s.connect(f).connect(g).connect(MUS.bus);
+  s.start(t, Math.random() * 2); s.stop(t + dur + .1);
+}
 
 /* =================== TOASTS =================== */
 function toast(text, kind) {
@@ -98,8 +194,9 @@ function addClue(id) {
   S.clues.push(id); S.unseen.add(id);
   const c = C.clues[id];
   const lbl = c.kind === 'deduccion' ? '¡Claro! ' : c.kind === 'testimonio' ? 'Testimonio: ' : 'Nueva pista: ';
-  toast(lbl + c.title, c.kind);
+  if ($('notebook').hidden) toast(lbl + c.title, c.kind);
   sfx(c.kind === 'deduccion' ? 'claro' : 'clue');
+  renderBoard();
   updateHud();
   return true;
 }
@@ -114,7 +211,7 @@ function removeItem(id) {
 }
 
 /* =================== DIÁLOGO =================== */
-const DLG = { queue: [], cur: null, shown: 0, tick: 0 };
+const DLG = { queue: [], cur: null, shown: 0, tick: 0, closedAt: 0 };
 const dlgEl = $('dialog');
 function normLine(l) {
   if (typeof l === 'string') { const i = l.indexOf('|'); return i >= 0 ? { who: l.slice(0, i), text: l.slice(i + 1) } : { who: '', text: l }; }
@@ -130,7 +227,7 @@ function say(lines, cb) {
 function nextLine() {
   const l = DLG.queue.shift();
   $('dlg-choices').innerHTML = '';
-  if (!l) { DLG.cur = null; dlgEl.hidden = true; return; }
+  if (!l) { DLG.cur = null; dlgEl.hidden = true; DLG.closedAt = performance.now(); return; }
   DLG.cur = l; DLG.shown = 0;
   dlgEl.hidden = false;
   dlgEl.classList.toggle('top', !$('closeup').hidden || !$('rub').hidden);
@@ -287,7 +384,7 @@ function openDrawer() {
   S.flags.cajon = true; removeItem('llave'); sfx('unlock');
   say(['DETECTIVE|La llavecita gira con un clic. El cajón se abre.',
        'DETECTIVE|Dentro hay una micrograbadora con una cinta... y una carpeta gruesa rotulada «LLOBET».'],
-      () => { addItem('grabadora'); addItem('carpeta'); });
+      () => { addItem('grabadora'); addItem('carpeta'); readFolder(); });
 }
 
 /* =================== RUIZ Y PISTAS =================== */
@@ -296,10 +393,17 @@ function talkRuiz() {
     { label: 'Repíteme lo que sabemos.', fn: () => say(C.briefing.slice(2, 8)) },
     { label: '¿Alguna idea de por dónde seguir?', fn: () => hint() },
     { label: 'Ya sé lo que pasó aquí.', fn: () => {
-        if (S.flags.grabacion) say(['RUIZ|Le escucho. Convénzame.'], startAccuse);
+        if (S.flags.grabacion) confirmAccuse();
         else say(['RUIZ|¿Con qué pruebas? Un reloj parado y una ventana abierta no van a convencer al comisario. Necesito algo sólido.']);
       } },
     { label: 'Nada, sigo investigando.', fn: () => {} }
+  ] }]);
+}
+function confirmAccuse() {
+  const d = dedCount();
+  say([{ who: 'RUIZ', text: `Bien. Pero escúcheme: en cuanto se lo presente al comisario no hay vuelta atrás. Ni más preguntas ni más registros. Su tablero tiene ${d} de ${DED_TOTAL} deducciones. ¿Lo tiene todo?`, choices: [
+    { label: 'Sí. Presentemos el caso.', fn: () => say(['RUIZ|Le escucho. Convénzame.'], startAccuse) },
+    { label: 'Todavía no. Quiero repasar algo más.', fn: () => say(['RUIZ|Tómese su tiempo. El muerto no se va a ir a ninguna parte.']) }
   ] }]);
 }
 function hintText() {
@@ -308,18 +412,24 @@ function hintText() {
   if (!has('reloj')) return 'El reloj de pared es mi hora de la muerte. Écheles un vistazo... por delante y por detrás.';
   if (!has('periodico')) return 'El escritorio de Daniel. Un periodista lo apunta todo.';
   if (!hasItem('lapiz') && !f.nota) return 'Revise el cuerpo con cuidado. A veces la víctima lleva encima justo lo que necesitamos.';
-  if (!f.nota) return 'Esa hoja con surcos... de crío sombreábamos el papel con un lápiz para leer lo escrito. Seleccione el lápiz en el inventario y haga clic sobre el bloc.';
-  if (!f.llave) return '«Entre la verdad y la mentira». Pase el ratón por los lomos de la estantería y lea los títulos.';
+  if (!f.nota) return ['Esas marcas del bloc... Cuando era crío, en el colegio, pasábamos notas de un pupitre a otro. Y siempre había un listillo que sabía leerlas aunque las rompieras.',
+                       'Sombree la hoja con un lápiz y aparecerá lo que escribieron. Seleccione el lápiz en el inventario y haga clic sobre el bloc.'];
+  if (!f.llave) return ['«Entre la verdad y la mentira». ¿Dónde guarda un periodista sus verdades y sus mentiras?', 'Pruebe en la estantería: pase el ratón por los lomos y lea los títulos.'];
   if (!f.cajon) return 'Esa llavecita parece de un cajón. ¿El escritorio no tenía uno cerrado?';
   if (!has('pila')) return '¿Ha mirado en la papelera? La gente tira cosas muy interesantes.';
-  if (!f.grabacion) return 'La grabadora necesita una pila... y usted tiene una. Seleccione la pila en el inventario y luego haga clic sobre la grabadora.';
-  const names = { cafetera: 'la cafetera', tazas: 'la mesa del salón', colgador: 'el colgador de la entrada', charco: 'el suelo bajo la ventana', arma: 'el trofeo junto al cuerpo', carpeta: 'la carpeta del cajón (examínela desde el inventario)' };
+  if (!f.grabacion) return ['Esa grabadora no va a sonar sola. ¿No ha visto nada por aquí que le pueda dar vida?', 'Seleccione la pila en el inventario y luego haga clic sobre la grabadora.'];
+  const names = { cafetera: 'la cafetera', tazas: 'la mesa del salón', colgador: 'el colgador de la entrada', charco: 'el suelo bajo la ventana', arma: 'el trofeo junto al cuerpo', carpeta: 'la carpeta del cajón' };
   const missing = Object.keys(names).filter(c => !has(c));
   if (missing.length) return 'Aún hay cosas sin revisar: ' + missing.map(m => names[m]).join(', ') + '.';
-  if (dedCount() < 5) return 'Abra el expediente (N) y busque contradicciones: lo que dijo Martín frente a lo que vemos aquí; la hora del reloj frente a la cafetera y la vecina; la puerta frente al colgador...';
+  if (dedCount() < 5) return ['Abra el tablero (N) y busque contradicciones entre lo que nos han contado y lo que vemos aquí.', 'Por ejemplo: lo que dijo Martín frente a la mesa del salón; la cafetera frente a la vecina; la puerta frente al colgador...'];
   return 'Creo que ya lo tiene. Cuando quiera, venga y cuénteme su teoría.';
 }
-function hint() { S.hints++; say([{ who: 'RUIZ', text: hintText() }]); }
+function hint() {
+  S.hints++;
+  let h = hintText();
+  if (Array.isArray(h)) { const lvl = S.lastHint === h[0] ? 1 : 0; S.lastHint = h[0]; h = h[lvl]; } else S.lastHint = null;
+  say([{ who: 'RUIZ', text: h }]);
+}
 
 /* =================== ITEMS: EXAMINAR Y COMBINAR =================== */
 function examineItem(id) {
@@ -328,12 +438,12 @@ function examineItem(id) {
     else say(['DETECTIVE|Una micrograbadora con la cinta dentro. Pulso el botón... nada. No tiene pila.']);
     return;
   }
-  if (id === 'carpeta') {
-    say(['DETECTIVE|Transferencias de 2009 a una sociedad fantasma, «Inversiones Faro S.L.». Todas firmadas por Martín Salas.',
-         'DETECTIVE|Y una ficha: «Elena Llobet, contable. Descubrió los pagos. Desaparecida el 14 de marzo de 2009».'], () => addClue('carpeta'));
-    return;
-  }
+  if (id === 'carpeta') { readFolder(); return; }
   say(['DETECTIVE|' + C.items[id].desc]);
+}
+function readFolder() {
+  say(['DETECTIVE|Hojeo la carpeta. Transferencias de 2009 a una sociedad fantasma, «Inversiones Faro S.L.». Todas firmadas por Martín Salas.',
+       'DETECTIVE|Y una ficha: «Elena Llobet, contable. Descubrió los pagos. Desaparecida el 14 de marzo de 2009».'], () => addClue('carpeta'));
 }
 function combine(a, b) {
   const pair = [a, b].sort().join('+');
@@ -390,14 +500,14 @@ const CU_DEFS = {
     title: 'Reloj de pared', onOpen: () => { CU.view = 'front'; }, draw: drawCuReloj, hots: [
       { label: 'Esfera', r: [80, 12, 80, 80], vis: () => CU.view === 'front', act: () => say(['DETECTIVE|Las 22:15. Ni una grieta en el cristal. Si se paró en una pelea, fue una pelea muy delicada.']) },
       { label: 'Compartimento de la pila', r: [92, 36, 56, 34], vis: () => CU.view === 'back', act: () => say(['DETECTIVE|El compartimento de la pila está vacío. Por eso se paró.'], () => addClue('reloj')) },
-      { label: () => CU.view === 'front' ? 'Darle la vuelta al reloj' : 'Volver a ponerlo del derecho', r: [174, 104, 60, 24], act: () => { CU.view = CU.view === 'front' ? 'back' : 'front'; sfx('page'); } }
+      { label: () => CU.view === 'front' ? 'Darle la vuelta al reloj' : 'Volver a ponerlo del derecho', noMark: true, r: [174, 104, 60, 24], act: () => { CU.view = CU.view === 'front' ? 'back' : 'front'; sfx('page'); } }
     ]
   },
   cuerpo: {
     title: 'Daniel Varela', draw: drawCuCuerpo, hots: [
       { label: 'Cabeza', r: [156, 44, 40, 40], act: () => say(['DETECTIVE|Un único golpe en la nuca. Le atacaron por la espalda.', 'DETECTIVE|Uno no le da la espalda a un desconocido que se le ha colado por la ventana.'], () => addClue('herida')) },
       { label: 'Bolsillo de la camisa', r: [104, 46, 26, 20], act: () => {
-          if (!S.flags.lapiz) { S.flags.lapiz = true; say(['DETECTIVE|Un lápiz de carpintero en el bolsillo de la camisa. Daniel era de la vieja escuela.'], () => addItem('lapiz')); }
+          if (!S.flags.lapiz) { S.flags.lapiz = true; say(['DETECTIVE|Un lápiz de carpintero en el bolsillo de la camisa. Daniel era de la vieja escuela. Me lo quedo.'], () => addItem('lapiz')); }
           else say(['DETECTIVE|El bolsillo está vacío.']);
         } },
       { label: 'Mano derecha', r: [52, 72, 34, 22], act: () => say(['DETECTIVE|Manchas de tinta en los dedos. Estuvo escribiendo poco antes de morir.']) },
@@ -415,10 +525,8 @@ const CU_DEFS = {
       { label: 'Periódico', r: [146, 78, 64, 22], vis: () => S.flags.periodico, act: () => say(['DETECTIVE|«¿Quién firmó los pagos?» ... «M.S.»']) },
       { label: 'Bloc de notas', r: [32, 26, 64, 50], vis: () => S.flags.periodico, use: { lapiz: () => startRub() }, act: () => {
           if (S.flags.nota) { say(['DETECTIVE|' + C.clues.nota.text]); return; }
-          const l = ['DETECTIVE|La primera hoja está en blanco, pero tiene surcos: alguien escribió con fuerza en la hoja de encima y la arrancó.',
-                     'DETECTIVE|Si sombreara la hoja con algo, quizá apareciera lo que escribieron.'];
-          if (hasItem('lapiz')) l.push('|(Selecciona un objeto del inventario y haz clic sobre algo para usarlo.)');
-          say(l);
+          say(['DETECTIVE|Un bloc de notas. La primera hoja está en blanco... aunque, a contraluz, el papel tiene marcas.',
+               'DETECTIVE|Alguien arrancó la hoja de encima. Apretaba al escribir.']);
         } },
       { label: 'Cubilete', r: [126, 14, 28, 34], act: () => say(['DETECTIVE|Bolígrafos secos y un abrecartas. Nada útil.']) },
       { label: 'Foto enmarcada', r: [160, 38, 28, 30], act: () => say(['DETECTIVE|Daniel y otro hombre, más jóvenes, brindando con un trofeo. Detrás pone: «Martín y yo. Pluma de Oro, 2009».']) },
@@ -427,7 +535,7 @@ const CU_DEFS = {
     ]
   },
   estanteria: {
-    title: 'Estantería', draw: drawCuEstanteria, hots: BOOKS.map(b => ({
+    title: 'Estantería', noMarks: true, draw: drawCuEstanteria, hots: BOOKS.map(b => ({
       label: () => '«' + b.t + '»', r: b.r, act: () => {
         if (b.flavor) { say(['DETECTIVE|' + b.flavor]); return; }
         if (!has('nota')) { say(['DETECTIVE|Cientos de libros. Sin saber qué busco, podría pasarme aquí toda la noche.']); return; }
@@ -454,7 +562,7 @@ function closeModal(id) {
   $(id).hidden = true;
   if (id === 'closeup') CU.id = null;
   if (id === 'rub') onRubClosed();
-  if (id === 'notebook') { S.unseen.clear(); updateHud(); NB.sel = []; }
+  if (id === 'notebook') { S.unseen.clear(); updateHud(); NB.sel = null; NB.drag = null; NB.tmp = null; }
 }
 const visHots = () => CU.def.hots.filter(h => !h.vis || h.vis());
 const labelOf = h => typeof h.label === 'function' ? h.label() : h.label;
@@ -467,8 +575,9 @@ cuCv.addEventListener('mousemove', e => {
   $('cu-label').textContent = h ? (S.selected ? `Usar ${C.items[S.selected].name} con ${labelOf(h)}` : labelOf(h)) : ' ';
 });
 cuCv.addEventListener('mouseleave', () => { CU.hover = null; });
-cuCv.addEventListener('click', e => { if (DLG.cur || !CU.id) return; const h = hotAt(...cuPos(e)); if (h) useHot(h); });
+cuCv.addEventListener('click', e => { e.stopPropagation(); if (DLG.cur) { advance(); return; } if (!CU.id) return; const h = hotAt(...cuPos(e)); if (h) useHot(h); });
 function useHot(h) {
+  S.cuSeen.add(CU.id + ':' + labelOf(h));
   const sel = S.selected;
   if (sel) {
     if (h.use && h.use[sel]) h.use[sel]();
@@ -587,6 +696,11 @@ function drawCuEstanteria(t) {
 function drawCloseup(t) {
   if (!CU.id) return;
   g.save(); CU.def.draw(t); g.restore();
+  if (!CU.def.noMarks) visHots().forEach((h, i) => {
+    if (h.noMark || S.cuSeen.has(CU.id + ':' + labelOf(h)) || h === CU.hover) return;
+    const a = .35 + .35 * Math.sin(t * 3 + i * 1.7), x = h.r[0] + h.r[2] - 4, y = h.r[1] + 3;
+    g.fillStyle = `rgba(255,215,106,${a})`; g.fillRect(x, y - 2, 1, 5); g.fillRect(x - 2, y, 5, 1);
+  });
   if (CU.hover && (!CU.hover.vis || CU.hover.vis())) {
     const r = CU.hover.r; g.strokeStyle = (Math.floor(t * 4) % 2) ? '#ffd76a' : '#fff3c4'; g.lineWidth = 1; g.strokeRect(r[0] + .5, r[1] + .5, r[2] - 1, r[3] - 1);
   }
@@ -651,50 +765,157 @@ rubCv.addEventListener('pointerdown', e => { if (RUB.done) return; RUB.down = tr
 rubCv.addEventListener('pointermove', e => { if (RUB.down && !RUB.done) rubStroke(rubPos(e)); });
 rubCv.addEventListener('pointerup', () => { RUB.down = false; RUB.last = null; checkRub(); });
 
-/* =================== EXPEDIENTE / TABLERO =================== */
-const NB = { sel: [] };
-function openNotebook() { $('notebook').hidden = false; $('nb-flash').hidden = true; NB.sel = []; renderNotebook(); sfx('page'); }
-function renderNotebook() {
-  ['pista', 'testimonio', 'deduccion'].forEach(k => {
-    const box = $('nb-' + k); box.innerHTML = '';
-    const list = S.clues.filter(id => C.clues[id].kind === k);
-    if (!list.length) box.innerHTML = '<div class="empty">' + (k === 'deduccion' ? 'Conecta dos tarjetas relacionadas para deducir.' : 'Nada todavía.') + '</div>';
-    list.forEach(id => {
-      const c = C.clues[id], d = document.createElement('div');
-      d.className = 'card k-' + k + (NB.sel.includes(id) ? ' sel' : '') + (S.unseen.has(id) ? ' new' : '');
-      d.innerHTML = `<div class="ct">${c.title}</div><div class="cx">${c.text}</div>`;
-      d.onclick = () => {
-        sfx('blip');
-        if (NB.sel.includes(id)) NB.sel = NB.sel.filter(x => x !== id);
-        else { NB.sel.push(id); if (NB.sel.length > 2) NB.sel.shift(); }
-        renderNotebook();
-      };
-      box.appendChild(d);
-    });
+/* =================== TABLERO DE CORCHO =================== */
+const NB = { sel: null, drag: null, tmp: null, bad: null, fresh: null, detail: null, flashT: 0 };
+const board = $('board');
+const KIND = { pista: 'PISTA', testimonio: 'DECLARACIÓN', deduccion: 'DEDUCCIÓN' };
+const BCOLS = 5, BROWS = 6;
+const slotXY = i => ({ x: 0.012 + (i % BCOLS) * 0.198, y: 0.035 + Math.floor(i / BCOLS) * 0.16 });
+function placeCard(id) {
+  const used = new Set(Object.values(S.board).map(p => p.slot));
+  const src = S.dedFrom[id];
+  let target = null, best = -1, bd = 1e9;
+  if (src && S.board[src[0]] && S.board[src[1]]) { const p = S.board[src[0]], q = S.board[src[1]]; target = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 + 0.1 }; }
+  for (let i = 0; i < BCOLS * BROWS; i++) {
+    if (used.has(i)) continue;
+    if (!target) { best = i; break; }
+    const sl = slotXY(i), d = Math.hypot(sl.x - target.x, (sl.y - target.y) * 1.4);
+    if (d < bd) { bd = d; best = i; }
+  }
+  if (best < 0) best = S.clues.indexOf(id) % (BCOLS * BROWS);
+  const sl = slotXY(best), k = S.clues.indexOf(id) + 1;
+  S.board[id] = { slot: best, x: sl.x + (rnd(k * 7) - .5) * 0.02, y: sl.y + (rnd(k * 13) - .5) * 0.025, rot: (rnd(k * 3 + 1) - .5) * 6 };
+}
+const cardEl = id => $('nb-cards').querySelector(`[data-id="${id}"]`);
+function pinPos(id) { const el = cardEl(id); return el ? [el.offsetLeft + el.offsetWidth / 2, el.offsetTop + 4] : null; }
+function boardPt(e) { const r = board.getBoundingClientRect(); return [e.clientX - r.left - board.clientLeft, e.clientY - r.top - board.clientTop]; }
+function strPath(p, q) {
+  const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, sag = Math.min(36, Math.hypot(q[0] - p[0], q[1] - p[1]) * 0.12);
+  return { d: `M${p[0]},${p[1]} Q${mx},${my + sag} ${q[0]},${q[1]}`, mid: [mx, my + sag / 2] };
+}
+function openNotebook() { $('notebook').hidden = false; $('nb-flash').hidden = true; NB.sel = null; NB.detail = null; renderBoard(); sfx('page'); }
+function renderBoard() {
+  if ($('notebook').hidden) return;
+  S.clues.forEach(id => { if (!S.board[id]) placeCard(id); });
+  const box = $('nb-cards'); box.innerHTML = '';
+  S.clues.forEach(id => {
+    const c = C.clues[id], p = S.board[id], d = document.createElement('div');
+    d.className = 'pc k-' + c.kind + (NB.sel === id ? ' sel' : '') + (S.unseen.has(id) ? ' new' : '') + (NB.fresh === id ? ' fresh' : '');
+    d.dataset.id = id;
+    d.style.left = (p.x * 100) + '%'; d.style.top = (p.y * 100) + '%'; d.style.setProperty('--r', p.rot + 'deg');
+    d.innerHTML = `<b>${KIND[c.kind]}</b>${c.title}`;
+    d.addEventListener('pointerenter', () => { if (!NB.drag) showDetail(id); });
+    box.appendChild(d);
   });
-  $('nb-connect').disabled = NB.sel.length !== 2;
+  layoutStrings();
   $('nb-count').textContent = `Deducciones ${dedCount()}/${DED_TOTAL}`;
+  $('nb-links').innerHTML = S.links.filter(l => l.main).map(l => `<div>${C.clues[l.a].title} + ${C.clues[l.b].title} → <b>${C.clues[l.result].title}</b></div>`).join('') || '<div>Aún ninguno. Une dos tarjetas que estén relacionadas.</div>';
+  showDetail(NB.sel || NB.detail);
+}
+function layoutStrings() {
+  const pins = $('nb-pins'); pins.innerHTML = '';
+  S.clues.forEach(id => {
+    const p = pinPos(id); if (!p) return;
+    const i = document.createElement('i'); i.className = 'pin' + (NB.drag && NB.drag.id === id && NB.drag.mode === 'str' ? ' on' : '');
+    i.dataset.id = id; i.style.left = p[0] + 'px'; i.style.top = p[1] + 'px';
+    pins.appendChild(i);
+  });
+  let svg = '';
+  S.links.forEach(l => {
+    const p = pinPos(l.a), q = pinPos(l.b); if (!p || !q) return;
+    const sp = strPath(p, q);
+    svg += `<path class="str ok${l.fresh ? ' fresh' : ''}" d="${sp.d}"/>`;
+    if (l.main) { const r = pinPos(l.result); if (r) svg += `<path class="str ded" d="${strPath(sp.mid, r).d}"/>`; }
+  });
+  if (NB.bad) { const p = pinPos(NB.bad[0]), q = pinPos(NB.bad[1]); if (p && q) svg += `<path class="str bad" d="${strPath(p, q).d}"/>`; }
+  if (NB.tmp) svg += `<path class="str live" d="${strPath(NB.tmp[0], NB.tmp[1]).d}"/>`;
+  $('strings').innerHTML = svg;
+}
+function showDetail(id) {
+  NB.detail = id || NB.detail;
+  const el = $('nb-detail');
+  if (!id || !C.clues[id]) { el.innerHTML = '<div class="dk">TABLERO</div><div class="dt">Pasa el ratón por una tarjeta</div>Une con hilo las pistas y declaraciones que se contradigan o se expliquen entre sí.'; return; }
+  const c = C.clues[id], src = S.dedFrom[id];
+  el.innerHTML = `<div class="dk">${KIND[c.kind]}</div><div class="dt">${c.title}</div>${c.text}` + (src ? `<div class="df">◆ ${C.clues[src[0]].title} + ${C.clues[src[1]].title}</div>` : '');
+}
+function flash(html, bad) {
+  const f = $('nb-flash'); f.hidden = false; f.className = bad ? 'bad' : ''; f.innerHTML = html;
+  clearTimeout(NB.flashT); NB.flashT = setTimeout(() => { f.hidden = true; }, bad ? 2600 : 6000);
+}
+function clickCard(id) {
+  sfx('blip');
+  if (!NB.sel) NB.sel = id;
+  else if (NB.sel === id) NB.sel = null;
+  else { connect(NB.sel, id); return; }
+  renderBoard();
 }
 function connect(a, b) {
+  NB.sel = null; NB.tmp = null;
   const rec = C.recipes.find(r => (r.a.includes(a) && r.b.includes(b)) || (r.a.includes(b) && r.b.includes(a)));
-  const fl = $('nb-flash'); fl.hidden = false;
-  if (rec && !has(rec.result)) {
-    addClue(rec.result);
-    fl.className = ''; fl.innerHTML = `<b>¡CLARO!</b>${C.clues[rec.result].text}`;
-    if (rec.result === 'd_coartada' || dedCount() === DED_TOTAL) setTimeout(() => toast('Ruiz querrá oír esto.', 'testimonio'), 600);
-  } else if (rec) {
-    fl.className = 'bad'; fl.innerHTML = 'Eso ya lo había deducido.';
+  const dup = S.links.find(l => (l.a === a && l.b === b) || (l.a === b && l.b === a));
+  if (rec) {
+    const isNew = !has(rec.result);
+    let link = dup;
+    if (!link) { link = { a, b, result: rec.result, main: isNew }; S.links.push(link); }
+    link.fresh = true; setTimeout(() => { link.fresh = false; }, 1500);
+    if (isNew) {
+      S.dedFrom[rec.result] = [a, b];
+      addClue(rec.result); NB.fresh = rec.result; setTimeout(() => { NB.fresh = null; }, 700);
+      flash(`<b>¡CLARO!</b>${C.clues[rec.result].text}`);
+      if (rec.result === 'd_coartada' || dedCount() === DED_TOTAL) setTimeout(() => toast('Ruiz querrá oír esto.', 'testimonio'), 600);
+    } else { sfx('blip'); flash('Hilo correcto... pero eso ya lo había deducido.'); }
   } else {
     S.wrongLinks++; sfx('error');
     const lines = ['No veo la relación entre estas dos cosas.', 'Esto no encaja... todavía.', 'Hmm. No. Por ahí no va.', 'No me dice nada nuevo.'];
-    fl.className = 'bad'; fl.textContent = lines[S.wrongLinks % lines.length];
+    flash(lines[S.wrongLinks % lines.length], true);
+    NB.bad = [a, b]; setTimeout(() => { NB.bad = null; if (!$('notebook').hidden) layoutStrings(); }, 1000);
   }
-  NB.sel = []; renderNotebook();
+  renderBoard();
+  if (!rec) [a, b].forEach(id => { const el = cardEl(id); if (el) el.classList.add('shake'); });
 }
-$('nb-connect').onclick = () => { if (NB.sel.length === 2) connect(NB.sel[0], NB.sel[1]); };
+board.addEventListener('pointerdown', e => {
+  const pin = e.target.closest('.pin'), card = e.target.closest('.pc');
+  if (!pin && !card) { if (NB.sel) { NB.sel = null; renderBoard(); } return; }
+  const id = (pin || card).dataset.id, pt = boardPt(e);
+  NB.drag = pin ? { mode: 'str', id, start: pt, moved: false } : { mode: 'card', id, start: pt, moved: false, ox: S.board[id].x, oy: S.board[id].y };
+  board.setPointerCapture(e.pointerId); e.preventDefault();
+  if (pin) { sfx('blip'); showDetail(id); }
+});
+board.addEventListener('pointermove', e => {
+  const dg = NB.drag; if (!dg) return;
+  const pt = boardPt(e);
+  if (!dg.moved && Math.hypot(pt[0] - dg.start[0], pt[1] - dg.start[1]) > 5) dg.moved = true;
+  if (!dg.moved) return;
+  if (dg.mode === 'str') {
+    NB.tmp = [pinPos(dg.id), pt];
+    const over = document.elementFromPoint(e.clientX, e.clientY), t = over && over.closest('.pc, .pin');
+    $('nb-cards').querySelectorAll('.target').forEach(x => x.classList.remove('target'));
+    if (t && t.dataset.id !== dg.id) { const el = cardEl(t.dataset.id); if (el) el.classList.add('target'); }
+    layoutStrings();
+  } else {
+    const el = cardEl(dg.id), p = S.board[dg.id];
+    const bw = board.clientWidth, bh = board.clientHeight;
+    p.x = Math.max(0, Math.min(1 - el.offsetWidth / bw, dg.ox + (pt[0] - dg.start[0]) / bw));
+    p.y = Math.max(0, Math.min(1 - el.offsetHeight / bh, dg.oy + (pt[1] - dg.start[1]) / bh));
+    el.style.left = (p.x * 100) + '%'; el.style.top = (p.y * 100) + '%'; el.classList.add('drag');
+    layoutStrings();
+  }
+});
+board.addEventListener('pointerup', e => {
+  const dg = NB.drag; NB.drag = null; if (!dg) return;
+  if (!dg.moved) { clickCard(dg.id); return; }
+  if (dg.mode === 'str') {
+    NB.tmp = null;
+    const over = document.elementFromPoint(e.clientX, e.clientY), t = over && over.closest('.pc, .pin');
+    if (t && t.dataset.id !== dg.id) connect(dg.id, t.dataset.id);
+    else renderBoard();
+  } else renderBoard();
+});
+board.addEventListener('pointercancel', () => { NB.drag = null; NB.tmp = null; renderBoard(); });
+addEventListener('resize', () => { if (!$('notebook').hidden) layoutStrings(); });
 
 /* =================== ACUSACIÓN =================== */
-const AC = { i: 0 };
+const AC = { i: 0, order: [] };
 function startAccuse() { AC.i = 0; $('accuse').hidden = false; renderQ(); }
 function renderQ() {
   const q = C.questions[AC.i];
@@ -703,15 +924,17 @@ function renderQ() {
   $('ac-fb').textContent = ''; $('ac-fb').className = '';
   $('ac-next').hidden = true;
   const box = $('ac-opts'); box.innerHTML = '';
-  q.options.forEach((o, idx) => {
+  AC.order = q.options.map((_, i) => i);
+  for (let i = AC.order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [AC.order[i], AC.order[j]] = [AC.order[j], AC.order[i]]; }
+  AC.order.forEach((oi, idx) => {
     const b = document.createElement('button');
-    b.textContent = '▸ ' + o.t;
+    b.textContent = '▸ ' + q.options[oi].t;
     b.onclick = () => answer(idx);
     box.appendChild(b);
   });
 }
 function answer(idx) {
-  const q = C.questions[AC.i], o = q.options[idx], btn = $('ac-opts').children[idx];
+  const q = C.questions[AC.i], o = q.options[AC.order[idx]], btn = $('ac-opts').children[idx];
   if (!btn || btn.disabled) return;
   if (o.ok) {
     btn.classList.add('ok'); [...$('ac-opts').children].forEach(b => b.disabled = true);
@@ -735,7 +958,7 @@ function finish() {
   const d = dedCount();
   const rank = S.mistakes === 0 && d >= 7 ? 'LEYENDA DE LA BRIGADA' : S.mistakes <= 2 ? 'INSPECTOR JEFE' : 'DETECTIVE EN PRÁCTICAS';
   $('end-story').innerHTML = C.ending.map(p => `<p>${p}</p>`).join('') + '<p><b style="color:var(--gold);font-weight:normal">Martín Salas fue detenido esa misma madrugada. El caso Llobet se reabrió una semana después.</b></p>';
-  $('end-stats').innerHTML = `<span>Tiempo</span><span>${mm}:${ss}</span><span>Deducciones</span><span>${d} / ${DED_TOTAL}</span><span>Errores ante Ruiz</span><span>${S.mistakes}</span><span>Pistas pedidas</span><span>${S.hints}</span><div class="rank">${rank}</div>`;
+  $('end-stats').innerHTML = `<span>Tiempo</span><span>${mm}:${ss}</span><span>Deducciones</span><span>${d} / ${DED_TOTAL}</span><span>Errores ante Ruiz</span><span>${S.mistakes}</span><span>Hilos en falso</span><span>${S.wrongLinks}</span><span>Pistas pedidas</span><span>${S.hints}</span><div class="rank">${rank}</div>`;
   $('end-screen').hidden = false;
   sfx('claro');
 }
@@ -788,7 +1011,9 @@ addEventListener('keydown', e => {
   keys[k] = true;
   if (!S.started || S.ended) return;
   if (k === 'm') { toggleSound(); return; }
-  if (DLG.cur) { if (k === 'e' || k === ' ' || k === 'enter') advance(); return; }
+  const act = k === 'e' || k === ' ' || k === 'enter';
+  if (DLG.cur) { if (act && !e.repeat) advance(); return; }
+  if (act && (e.repeat || performance.now() - DLG.closedAt < 350)) return;
   if (k === 'escape') {
     for (const id of ['rub', 'notebook', 'closeup']) if (!$(id).hidden) { closeModal(id); return; }
     if (S.selected) { S.selected = null; updateHud(); }
@@ -803,7 +1028,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => closeModal(b.dataset.close));
-$('closeup').addEventListener('click', e => { if (e.target.id === 'closeup' && !DLG.cur) closeModal('closeup'); });
+$('closeup').addEventListener('click', e => { if (DLG.cur) { advance(); return; } if (e.target.id === 'closeup') closeModal('closeup'); });
 $('btn-nb').onclick = () => { if (!S.started || DLG.cur) return; $('notebook').hidden ? openNotebook() : closeModal('notebook'); };
 $('btn-hint').onclick = () => { if (!S.started || uiBlocked()) return; hint(); };
 $('btn-snd').onclick = toggleSound;
@@ -1071,7 +1296,7 @@ requestAnimationFrame(loop);
 
 /* =================== INICIO =================== */
 $('btn-start').onclick = () => {
-  audioInit();
+  audioInit(); musicStart();
   $('title-screen').hidden = true;
   $('blackout').hidden = false; $('blackout').classList.remove('fade');
   S.started = true;
@@ -1086,5 +1311,5 @@ $('btn-start').onclick = () => {
 $('btn-again').onclick = () => location.reload();
 
 /* API de depuración (para pruebas automáticas) */
-window.__G = { S, C, P, OBJS, interact: id => interact(OBJ(id)), openCloseup, useHot, CU, CU_DEFS, advance, combine, connect, startAccuse, answer, examineItem, clickSlot, closeModal, rubDone, startRub, hint, hintText, finish, AC };
+window.__G = { S, C, P, OBJS, interact: id => interact(OBJ(id)), openCloseup, useHot, CU, CU_DEFS, advance, combine, connect, startAccuse, answer, examineItem, clickSlot, closeModal, rubDone, startRub, hint, hintText, finish, AC, MUS, AU, renderBoard };
 })();

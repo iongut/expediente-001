@@ -27,7 +27,7 @@ window.CASE = {
     { who: 'RUIZ', text: 'Para mí está claro: un ladrón entró por esa ventana, Daniel le sorprendió y en la pelea el reloj se paró a las 22:15. A esa hora Salas estaba en el bar.' },
     { who: 'RUIZ', text: 'Pero el comisario quiere su opinión antes de cerrarlo. Todo suyo.' },
     { who: 'DETECTIVE', text: 'Algo no me cuadra. Veamos qué nos cuenta esta habitación.' },
-    { who: '', text: 'Muévete con WASD / flechas o haciendo clic. Examina con E o clic sobre los objetos marcados. Abre el expediente con N para conectar pistas. Si te atascas, pulsa H.' }
+    { who: '', text: 'Muévete con WASD / flechas o haciendo clic. Examina con E o clic sobre los objetos marcados. Abre el tablero con N para unir pistas con hilo. Si te atascas, pulsa H.' }
   ],
 
   /* ---------- Pistas, testimonios y deducciones ---------- */
@@ -79,7 +79,7 @@ window.CASE = {
 
   /* ---------- Objetos de inventario ---------- */
   items: {
-    lapiz:     { name: 'Lápiz', desc: 'Lápiz de carpintero, de mina blanda. Daniel era de la vieja escuela.' },
+    lapiz:     { name: 'Lápiz', desc: 'Un lápiz de carpintero, de mina gruesa.' },
     pila:      { name: 'Pila AA', desc: 'Una pila AA con carga. ¿Por qué tirarla a la papelera?' },
     llave:     { name: 'Llave pequeña', desc: 'Una llave pequeña de latón. Parece de un cajón.' },
     grabadora: { name: 'Grabadora', desc: 'Micrograbadora con una cinta dentro. No enciende: le falta la pila.' },
@@ -108,23 +108,40 @@ window.CASE = {
     {
       q: '¿Entró alguien por la ventana?',
       options: [
-        { t: 'Sí: un ladrón entró y salió por ella.', ok: false, r: 'El polvo del alféizar y la telaraña están intactos. Por ahí no ha pasado nadie.' },
-        { t: 'No. Se abrió desde dentro para fingir un robo.', ok: true, r: 'Un montaje. Y como apenas entró agua, la abrieron ya con la tormenta, después de las 23:00.' }
+        { t: 'Sí: un ladrón trepó desde la calle y entró por ella.', ok: false, r: 'El polvo del alféizar y la telaraña están intactos. Por ahí no ha entrado nadie.' },
+        { t: 'Solo para huir: el asesino salió por ella después del golpe.', ok: false, r: 'Ni para entrar ni para salir: el alféizar no tiene una sola marca.' },
+        { t: 'No. Daniel la abrió para ventilar antes de morir.', ok: false, r: 'Entonces el suelo estaría empapado: diluvia desde las 23:00 y apenas hay un charco.' },
+        { t: 'No. Alguien la abrió desde dentro para fingir un robo.', ok: true, r: 'Un montaje. Y como apenas entró agua, la abrieron hace muy poco: después de la muerte.' },
+        { t: 'La abrieron mis agentes al llegar.', ok: false, r: 'Mis agentes no han tocado nada, detective. La encontramos así.' }
+      ]
+    },
+    {
+      q: '¿Por qué el reloj marca las 22:15?',
+      options: [
+        { t: 'Se cayó durante la pelea y se paró.', ok: false, r: 'Ni una grieta en el cristal. Ese reloj no se ha caído.' },
+        { t: 'Se le acabó la pila por casualidad.', ok: false, r: '¿Y la pila acaba en la papelera, todavía con carga? Alguien la quitó.' },
+        { t: 'Daniel lo paró a propósito para dejarnos una pista.', ok: false, r: 'Daniel dejó sus pistas en el bloc y en la cinta. Esto es obra de otro.' },
+        { t: 'Alguien le quitó la pila y lo dejó en una hora falsa.', ok: true, r: 'Las 22:15: justo cuando Martín estaba en el bar. Muy conveniente.' },
+        { t: 'Porque es la hora real de la muerte.', ok: false, r: 'La cafetera se usó a las 22:58. A las 22:15 Daniel estaba vivo.' }
       ]
     },
     {
       q: '¿A qué hora murió realmente Daniel?',
       options: [
-        { t: 'A las 22:15, cuando se paró el reloj.', ok: false, r: 'Al reloj le quitaron la pila. Y la cafetera se usó a las 22:58: Daniel seguía vivo.' },
-        { t: 'Hacia las 23:05.', ok: true, r: 'Café a las 22:58, golpe a las 23:05. Encaja.' },
+        { t: 'A las 22:00, justo cuando Martín dice que se fue.', ok: false, r: 'A las 22:58 alguien se preparó un café. Daniel seguía vivo.' },
+        { t: 'A las 22:15, cuando se paró el reloj.', ok: false, r: 'Al reloj le quitaron la pila. Esa hora es un decorado.' },
+        { t: 'Hacia las 22:47, mientras Martín pagaba en el bar.', ok: false, r: 'A las 22:47 Martín pagaba en El Faro, sí... pero Daniel aún se hizo un café a las 22:58.' },
+        { t: 'Hacia las 23:05, cuando la vecina oyó el golpe.', ok: true, r: 'Café a las 22:58, golpe a las 23:05. Encaja.' },
         { t: 'Pasadas las 23:30, justo antes de llegar la policía.', ok: false, r: 'La vecina oyó el golpe a las 23:05 y a las 23:20 ya nos estaba llamando.' }
       ]
     },
     {
       q: '¿Cómo salió el asesino del piso?',
       options: [
-        { t: 'Por la ventana.', ok: false, r: 'Ya hemos visto que por la ventana no pasó nadie.' },
-        { t: 'Por la puerta, cerrando con la copia de la llave del colgador.', ok: true, r: 'Por eso la cerradura está intacta y falta la copia.' },
+        { t: 'Por la ventana, descolgándose hasta el piso de abajo.', ok: false, r: 'Ya hemos visto que por la ventana no ha pasado nadie.' },
+        { t: 'Por la puerta, con las llaves de Daniel, y luego las colgó.', ok: false, r: 'Las llaves de Daniel siguen en el gancho de «CASA». Lo que falta es la copia.' },
+        { t: 'Por la puerta: Daniel no había echado la llave.', ok: false, r: 'La encontramos cerrada con llave. Alguien la cerró al salir.' },
+        { t: 'Por la puerta, cerrando con la copia de la llave.', ok: true, r: 'Por eso la cerradura está intacta y falta la copia.' },
         { t: 'No salió: seguía escondido en el piso.', ok: false, r: 'Registramos el piso entero al llegar. Aquí no había nadie más.' }
       ]
     },
@@ -132,16 +149,20 @@ window.CASE = {
       q: '¿Quién mató a Daniel Varela?',
       options: [
         { t: 'Un ladrón desconocido.', ok: false, r: '¿Un ladrón que no entra por la ventana, tiene llave, no se lleva nada y amaña el reloj? No.' },
+        { t: 'La vecina, Carmen Ortega.', ok: false, r: 'Fue ella quien nos llamó. No tiene llave ni ningún motivo.' },
+        { t: 'El portero del edificio.', ok: false, r: 'Nos abrió con su llave maestra, sí. Pero la que falta es la copia del colgador, y él no tenía nada contra Daniel.' },
         { t: 'Martín Salas.', ok: true, r: 'Mintió sobre la visita, su coartada acaba a las 22:47 y su voz está en la cinta.' },
-        { t: 'La vecina, Carmen Ortega.', ok: false, r: 'Fue ella quien nos llamó. No tiene llave ni ningún motivo.' }
+        { t: 'Nadie: fue un accidente.', ok: false, r: '¿Un accidente con un trofeo ensangrentado y un golpe en la nuca? No.' }
       ]
     },
     {
       q: '¿Por qué lo hizo?',
       options: [
-        { t: 'Por dinero: quería robarle.', ok: false, r: 'No falta nada de valor. Ni siquiera la cartera.' },
-        { t: 'Celos profesionales por el premio.', ok: false, r: 'Ese premio lo compartían. Tiene que ser algo más grave.' },
-        { t: 'Daniel iba a publicar que Martín firmó los pagos del caso Llobet.', ok: true, r: 'Quince años escondiendo lo de Elena Llobet. Daniel iba a destaparlo.' }
+        { t: 'Por dinero: quería llevarse algo de valor del piso.', ok: false, r: 'No falta nada de valor. Ni siquiera la cartera.' },
+        { t: 'Celos: nunca le perdonó que el premio fuera de los dos.', ok: false, r: 'Ese premio lo compartían. Tiene que ser algo más grave.' },
+        { t: 'Una discusión que se le fue de las manos.', ok: false, r: 'Volvió de noche, con la copia de la llave y una coartada preparada. Eso no es un arrebato.' },
+        { t: 'Daniel le debía dinero de los años de la editorial.', ok: false, r: 'No hay nada de eso en sus papeles. Lo que había en el cajón era la carpeta Llobet.' },
+        { t: 'Daniel iba a destapar su papel en el caso Llobet.', ok: true, r: 'Quince años escondiendo lo de Elena Llobet. Daniel iba a destaparlo.' }
       ]
     }
   ],
